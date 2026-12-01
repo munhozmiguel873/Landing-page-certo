@@ -1,51 +1,66 @@
 import { useState } from "react";
 import { evento } from "../data/evento.js";
+import { IconeCheck, IconeSino } from "./Icones.jsx";
 
 function BotaoLembrete() {
   const [mensagem, setMensagem] = useState("");
+  const [ativado, setAtivado] = useState(false);
 
   async function ativarLembrete() {
-    // 1. Se o navegador não tiver 'Notification' em window,
-    //    mostre a mensagem "Este navegador não aceita notificações." e pare (return)
     if (!("Notification" in window)) {
       setMensagem("Este navegador não aceita notificações.");
       return;
     }
 
-    // 2. Peça a permissão e guarde a resposta numa constante
-    const permissao = await Notification.requestPermission();
-
-    // 3. Se a resposta for diferente de 'granted',
-    //    mostre "Você não permitiu as notificações." e pare
-    if (permissao !== "granted") {
-      setMensagem("Você não permitiu as notificações.");
+    if (Notification.permission === "denied") {
+      setMensagem("As notificações estão bloqueadas nas configurações do navegador.");
       return;
     }
 
-    // 4. Espere o Service Worker ficar pronto e guarde em 'registro'
-    const registro = await navigator.serviceWorker.ready;
+    try {
+      const permissao = await Notification.requestPermission();
 
-    // 5. Mostre a notificação com registro.showNotification(...)
-    await registro.showNotification(evento.nome, {
-      body: "Lembrete: o festival começa em 4 de junho de 2027. Não perca!",
-      icon: "/icone-192.png",
-    });
+      if (permissao !== "granted") {
+        setMensagem("Você não permitiu as notificações.");
+        return;
+      }
 
-    // 6. Mostre na tela a mensagem "Lembrete ativado!"
-    setMensagem("Lembrete ativado!");
+      const opcoesNotificacao = {
+        body: `Lembrete: o festival começa em ${evento.dataCurta}. Não perca!`,
+        icon: "/icone-192.png",
+      };
+
+      const registroExistente =
+        "serviceWorker" in navigator
+          ? await navigator.serviceWorker.getRegistration()
+          : null;
+
+      if (registroExistente) {
+        const registro = await navigator.serviceWorker.ready;
+        await registro.showNotification(evento.nome, opcoesNotificacao);
+      } else {
+        new Notification(evento.nome, opcoesNotificacao);
+      }
+
+      setAtivado(true);
+      setMensagem("Lembrete ativado! Você verá uma notificação de confirmação.");
+    } catch {
+      setMensagem("Não foi possível ativar o lembrete neste navegador.");
+    }
   }
 
   return (
-    <div className="mt-6">
+    <div className="mt-5">
       <button
         type="button"
         onClick={ativarLembrete}
-        className="inline-block min-h-11 rounded-lg bg-destaque px-6 py-3 font-bold text-white hover:bg-green-800"
+        className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-destaque bg-destaque px-5 py-2.5 text-sm font-bold text-white transition-colors hover:bg-green-900 sm:text-base"
       >
-        Me lembre do evento
+        {ativado ? <IconeCheck className="h-5 w-5" /> : <IconeSino className="h-5 w-5" />}
+        <span>{ativado ? "Lembrete ativado" : "Me lembre do evento"}</span>
       </button>
       {mensagem && (
-        <p role="status" className="mt-2 text-stone-700">
+        <p role="status" className="mt-2.5 text-sm font-medium text-stone-800">
           {mensagem}
         </p>
       )}
